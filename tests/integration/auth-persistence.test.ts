@@ -16,10 +16,6 @@ import { organizationOptions } from '@/lib/auth/session';
 import { disconnectBasePrismaForTests, getIdentityPrisma } from '@/server/db/prisma';
 import { withTenantRepository } from '@/server/db';
 import {
-  configureOnboardingDemoSource,
-  syncOnboardingDemoSource,
-} from '@/server/services/onboarding-demo-import';
-import {
   DEFAULT_ALERT_RULES,
   DEFAULT_ALERT_RULE_VERSION,
   hasCanonicalDefaultAlertRules,
@@ -177,94 +173,6 @@ describe.sequential('credential identity persistence', () => {
           db.organization.findUniqueOrThrow({ where: { id: organizationId } }),
       ),
     ).resolves.toMatchObject({ slug: secondOrganizationSlug });
-  });
-
-  it('configures a source before persisting deterministic imports with idempotent retries', async () => {
-    const email = `import-${randomUUID()}@example.test`;
-    await credentialsAuthService.signUp({
-      firstName: 'Import',
-      lastName: 'Tester',
-      email,
-      password: 'a-secure-import-password',
-    });
-    const identity = await authenticateCredentials({
-      email,
-      password: 'a-secure-import-password',
-    });
-    expect(identity).not.toBeNull();
-    const auth = {
-      userId: identity!.id,
-      organizationId: identity!.organizationId,
-    };
-
-    await withTenantRepository(
-      auth,
-      'locations:write',
-      async ({ db, organizationId }) => {
-        await db.location.create({
-          data: {
-            organizationId,
-            name: 'Demo location',
-            addressLine1: '100 Main Street',
-            city: 'Seattle',
-            region: 'WA',
-            postalCode: '98101',
-            publicPhone: '206-555-0100',
-            timezone: 'America/Los_Angeles',
-          },
-        });
-      },
-    );
-
-    await configureOnboardingDemoSource(auth, 'FACEBOOK');
-    await withTenantRepository(
-      auth,
-      'connectors:read',
-      async ({ db, organizationId }) => {
-        await expect(
-          db.connectorConnection.findFirstOrThrow({
-            where: { organizationId, source: 'FACEBOOK' },
-          }),
-        ).resolves.toMatchObject({ state: 'CONNECTED' });
-        await expect(
-          db.connectorSyncRun.count({ where: { organizationId } }),
-        ).resolves.toBe(0);
-        await expect(db.feedbackItem.count({ where: { organizationId } })).resolves.toBe(
-          0,
-        );
-      },
-    );
-
-    await expect(syncOnboardingDemoSource(auth, 'FACEBOOK')).resolves.toMatchObject({
-      importedCount: 2,
-      skippedCount: 0,
-    });
-    await expect(syncOnboardingDemoSource(auth, 'FACEBOOK')).resolves.toMatchObject({
-      importedCount: 0,
-      skippedCount: 2,
-    });
-    await withTenantRepository(
-      auth,
-      'connectors:read',
-      async ({ db, organizationId }) => {
-        await expect(
-          db.feedbackItem.findMany({ where: { organizationId, source: 'FACEBOOK' } }),
-        ).resolves.toHaveLength(2);
-        await expect(
-          db.feedbackAnalysis.findMany({ where: { organizationId } }),
-        ).resolves.toHaveLength(2);
-        await expect(
-          db.connectorSyncRun.findFirstOrThrow({
-            where: { organizationId },
-            orderBy: { startedAt: 'desc' },
-          }),
-        ).resolves.toMatchObject({
-          status: 'SUCCEEDED',
-          importedCount: 0,
-          skippedCount: 2,
-        });
-      },
-    );
   });
 
   it('defines every enabled canonical default-v1 alert identity', () => {

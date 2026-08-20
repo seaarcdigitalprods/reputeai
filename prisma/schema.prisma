@@ -13,6 +13,7 @@ enum MembershipRole {
   MANAGER
   RESPONDER
   VIEWER
+  RECRUITER
 }
 
 enum MembershipStatus {
@@ -236,9 +237,13 @@ model Organization {
   name        String
   timezone    String       @default("UTC")
   logoUrl     String?      @map("logo_url")
+  website     String?
+  industry    String?
   createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
   memberships Membership[]
+  jobs        Job[]
+  candidates  Candidate[]
 
   @@map("organizations")
 }
@@ -669,4 +674,323 @@ model AuditEvent {
   @@index([organizationId, createdAt])
   @@index([organizationId, targetType, targetId])
   @@map("audit_events")
+}
+
+// ---------------------------------------------------------------------------
+// Recruiting domain (additive). Every table is tenant-scoped via
+// `organization_id` and protected by the `tenant_isolation` RLS policy, matching
+// the pattern established for the reputation-management tables above.
+// ---------------------------------------------------------------------------
+
+enum EmploymentType {
+  FULL_TIME
+  PART_TIME
+  CONTRACT
+  INTERNSHIP
+  TEMPORARY
+}
+
+enum WorkLocation {
+  REMOTE
+  HYBRID
+  ONSITE
+}
+
+enum RequirementPriority {
+  REQUIRED
+  PREFERRED
+  NICE_TO_HAVE
+}
+
+enum MatchStatus {
+  STRONG_MATCH
+  MATCH
+  PARTIAL_MATCH
+  NOT_FOUND
+}
+
+enum CandidateStatus {
+  NEW
+  REVIEWED
+  SHORTLISTED
+}
+
+model Job {
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  organization     Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  title            String
+  department       String?
+  location         String?
+  workLocation     WorkLocation?   @map("work_location")
+  employmentType   EmploymentType? @map("employment_type")
+  descriptionRaw   String?         @map("description_raw")
+  status           String          @default("DRAFT") // DRAFT, ACTIVE, CLOSED
+  scoringVersion   Int             @default(1) @map("scoring_version")
+  categoryWeights  Json?           @map("category_weights") // Per-category scoring weights ({ skills, experience, seniority, domain, education, preferred })
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requirements     JobRequirement[]
+  candidateMatches CandidateJobMatch[]
+  shortlists       Shortlist[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, status, createdAt])
+  @@map("jobs")
+}
+
+model JobRequirement {
+  id               String              @id @default(uuid()) @db.Uuid
+  organizationId   String              @map("organization_id") @db.Uuid
+  jobId            String              @map("job_id") @db.Uuid
+  job              Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  category         String // SKILLS, EXPERIENCE, SENIORITY, DOMAIN, EDUCATION, PREFERRED
+  requirementText  String              @map("requirement_text")
+  priority         RequirementPriority @default(REQUIRED)
+  weight           Float               @default(1.0) // within-category weight (1.0 for REQUIRED, scaled per category)
+  isCustom         Boolean             @default(false) @map("is_custom") // true if manually added by recruiter
+  extractedByAI    Boolean             @default(false) @map("extracted_by_ai")
+  sortOrder        Int                 @default(0) @map("sort_order")
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  matches          RequirementMatch[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId, category])
+  @@map("job_requirements")
+}
+
+model Candidate {
+  id                String        @id @default(uuid()) @db.Uuid
+  organizationId    String        @map("organization_id") @db.Uuid
+  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fullName          String?       @map("full_name")
+  email             String?       @db.Citext
+  phone             String?
+  location          String?
+  linkedinUrl       String?       @map("linkedin_url")
+  currentTitle      String?       @map("current_title")
+  currentEmployer   String?       @map("current_employer")
+  yearsOfExperience Float?        @map("years_of_experience")
+  skills            String[]      @default([])
+  parsedProfile     Json?         @map("parsed_profile") // Full structured profile as JSON
+  resumeFileKey     String?       @map("resume_file_key")
+  parseStatus       String        @default("PENDING") @map("parse_status") // PENDING, EXTRACTING, PARSING, COMPLETED, FAILED
+  parseError        String?       @map("parse_error")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  documents         CandidateDocument[]
+  experience        CandidateExperience[]
+  education         CandidateEducation[]
+  skillsList        CandidateSkill[]
+  certifications    CandidateCertification[]
+  jobMatches        CandidateJobMatch[]
+  notes             CandidateNote[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, parseStatus, createdAt])
+  @@index([organizationId, email])
+  @@map("candidates")
+}
+
+model CandidateDocument {
+  id               String      @id @default(uuid()) @db.Uuid
+  organizationId   String      @map("organization_id") @db.Uuid
+  candidateId      String      @map("candidate_id") @db.Uuid
+  candidate        Candidate   @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  originalFilename String      @map("original_filename")
+  fileKey          String      @map("file_key") // S3/compatible object key
+  fileType         String      @map("file_type") // application/pdf, application/vnd.openxmlformats-officedocument.wordprocessingml.document, etc.
+  extractedText    String?     @map("extracted_text") // Raw extracted text
+  parseStatus      String      @default("PENDING") @map("parse_status") // PENDING, EXTRACTING, PARSING, COMPLETED, FAILED
+  parseError       String?     @map("parse_error")
+  createdAt        DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId])
+  @@map("candidate_documents")
+}
+
+model CandidateExperience {
+  id               String    @id @default(uuid()) @db.Uuid
+  organizationId   String    @map("organization_id") @db.Uuid
+  candidateId      String    @map("candidate_id") @db.Uuid
+  candidate        Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  company          String
+  title            String
+  startDate        String?   @map("start_date") // ISO date string
+  endDate          String?   @map("end_date") // ISO date string or null for current
+  durationMonths   Float?    @map("duration_months")
+  responsibilities String[]  @default([])
+  technologies     String[]  @default([])
+  achievements     String[]  @default([])
+  sortOrder        Int       @default(0) @map("sort_order")
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId])
+  @@map("candidate_experience")
+}
+
+model CandidateEducation {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  candidateId    String    @map("candidate_id") @db.Uuid
+  candidate      Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  institution    String
+  degree         String?
+  field          String?
+  startDate      String?   @map("start_date")
+  endDate        String?   @map("end_date")
+  sortOrder      Int       @default(0) @map("sort_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId])
+  @@map("candidate_education")
+}
+
+model CandidateSkill {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  candidateId     String    @map("candidate_id") @db.Uuid
+  candidate       Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  skillName       String    @map("skill_name") // Original from resume
+  normalizedSkill String    @map("normalized_skill") // Normalized version (e.g., "AWS" for "Amazon Web Services")
+  sourceContext   String    @map("source_context") // "experience", "skills_list", "project"
+  evidenceText    String?   @map("evidence_text") // Verbatim snippet from resume
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId])
+  @@map("candidate_skills")
+}
+
+model CandidateCertification {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  candidateId     String    @map("candidate_id") @db.Uuid
+  candidate       Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  name            String
+  issuer          String?
+  dateObtained    String?   @map("date_obtained")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId])
+  @@map("candidate_certifications")
+}
+
+model CandidateJobMatch {
+  id               String          @id @default(uuid()) @db.Uuid
+  organizationId   String          @map("organization_id") @db.Uuid
+  candidateId      String          @map("candidate_id") @db.Uuid
+  candidate        Candidate       @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobId            String          @map("job_id") @db.Uuid
+  job              Job             @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  overallScore     Float?          @map("overall_score")
+  skillsScore      Float?          @map("skills_score")
+  experienceScore  Float?          @map("experience_score")
+  seniorityScore   Float?          @map("seniority_score")
+  domainScore      Float?          @map("domain_score")
+  educationScore   Float?          @map("education_score")
+  preferredScore   Float?          @map("preferred_score")
+  matchLabel       String?         @map("match_label")
+  matchSummary     String?         @map("match_summary")
+  status           CandidateStatus @default(NEW) @map("status")
+  scoringVersion   Int             @default(1) @map("scoring_version")
+  weightsUsed      Json?           @map("weights_used") // Records the weights that produced this score
+  areasToClarify   String[]        @default([]) @map("areas_to_clarify")
+  createdAt        DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requirementMatches RequirementMatch[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId, createdAt])
+  @@index([organizationId, candidateId])
+  @@map("candidate_job_matches")
+}
+
+model RequirementMatch {
+  id                  String      @id @default(uuid()) @db.Uuid
+  organizationId      String      @map("organization_id") @db.Uuid
+  candidateJobMatchId String      @map("candidate_job_match_id") @db.Uuid
+  candidateJobMatch   CandidateJobMatch @relation(fields: [candidateJobMatchId], references: [id], onDelete: Cascade)
+  requirementId       String      @map("requirement_id") @db.Uuid
+  requirement         JobRequirement @relation(fields: [requirementId], references: [id], onDelete: Cascade)
+  matchStatus         MatchStatus @map("match_status")
+  score               Float
+  confidence          Float // 0-1
+  evidence            String? // Verbatim evidence from resume
+  evidenceSource      String?     @map("evidence_source") // e.g., "Senior Software Engineer — Acme Corp — 2019-2022"
+  explanation         String? // Human-readable explanation
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateJobMatchId])
+  @@map("requirement_matches")
+}
+
+model CandidateNote {
+  id                  String    @id @default(uuid()) @db.Uuid
+  organizationId      String    @map("organization_id") @db.Uuid
+  candidateId         String    @map("candidate_id") @db.Uuid
+  candidate           Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  authorMembershipId  String    @map("author_membership_id") @db.Uuid
+  body                String
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, candidateId, createdAt])
+  @@map("candidate_notes")
+}
+
+model Shortlist {
+  id              String    @id @default(uuid()) @db.Uuid
+  organizationId  String    @map("organization_id") @db.Uuid
+  jobId           String    @map("job_id") @db.Uuid
+  job             Job       @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  name            String
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  candidates      ShortlistCandidate[]
+
+  @@unique([organizationId, id])
+  @@index([organizationId, jobId])
+  @@map("shortlists")
+}
+
+model ShortlistCandidate {
+  id             String    @id @default(uuid()) @db.Uuid
+  organizationId String    @map("organization_id") @db.Uuid
+  shortlistId    String    @map("shortlist_id") @db.Uuid
+  shortlist      Shortlist @relation(fields: [shortlistId], references: [id], onDelete: Cascade)
+  candidateId    String    @map("candidate_id") @db.Uuid
+  addedAt        DateTime  @default(now()) @map("added_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, shortlistId, candidateId])
+  @@unique([organizationId, id])
+  @@map("shortlist_candidates")
+}
+
+model AuditLog {
+  id              String   @id @default(uuid()) @db.Uuid
+  organizationId  String   @map("organization_id") @db.Uuid
+  actorId         String   @map("actor_id") @db.Uuid
+  action          String // e.g., CREATED_JOB, SCORED_CANDIDATE, UPDATED_REQUIREMENT
+  resourceType    String   @map("resource_type")
+  resourceId      String   @map("resource_id") @db.Uuid
+  metadata        Json?
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([organizationId, id])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, resourceType, resourceId])
+  @@map("audit_logs")
 }

@@ -27,6 +27,7 @@ type AppShellProps = {
   orgSlug?: string;
   organizations?: readonly OrganizationOption[];
   role?: string;
+  userName?: string;
 };
 
 function NavList({
@@ -85,6 +86,7 @@ export function AppShell({
   orgSlug,
   organizations,
   role = 'Owner',
+  userName = 'Account',
 }: AppShellProps) {
   const organizationName = orgSlug
     ? orgSlug
@@ -115,12 +117,9 @@ export function AppShell({
               organizations={organizations}
             />
           </div>
-          <div className="mx-1 mb-4 rounded-md border border-[#5a4826] bg-[#2b261d] px-2 py-1.5 text-center text-[9px] font-extrabold tracking-[0.1em] text-[#e9c77e] lg:hidden xl:block">
-            DEMO DATA
-          </div>
           <NavList activeItem={activeItem} orgSlug={orgSlug} />
           <div className="mt-auto border-t border-white/10 px-2 pt-4 lg:hidden xl:block">
-            <p className="text-xs font-semibold text-white">Alex Morgan</p>
+            <p className="text-xs font-semibold text-white">{userName}</p>
             <p className="mt-1 text-[10px] text-[#858a96]">{role}</p>
           </div>
         </aside>
@@ -161,8 +160,8 @@ export function AppShell({
               size="sm"
               className="hidden sm:inline-flex"
             >
-              <Link href={orgSlug ? `/app/${orgSlug}/review-requests` : '/onboarding'}>
-                + Request reviews
+              <Link href={orgSlug ? `/app/${orgSlug}/jobs/create` : '/onboarding'}>
+                + Post a job
               </Link>
             </Button>
           </header>

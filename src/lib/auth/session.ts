@@ -10,7 +10,8 @@ export type SessionContext = Readonly<{
   userId: string;
   organizationId: string;
   organizationSlug: string;
-  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER';
+  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER' | 'RECRUITER';
+  userName?: string | null;
 }>;
 
 export function membershipRoleLabel(role: SessionContext['role']): string {
@@ -38,6 +39,7 @@ export async function getSessionContext(): Promise<SessionContext | null> {
     organizationId: user.organizationId,
     organizationSlug: user.organizationSlug,
     role: user.role,
+    userName: user.name ?? null,
   };
 }
 
@@ -62,7 +64,8 @@ export async function resolveSessionOrganization(
 ): Promise<SessionContext & { organizations: ActiveOrganization[] }> {
   const session = await getSessionContext();
   if (!session) redirect('/sign-in');
-  return resolveUserOrganization(session.userId, organizationSlug);
+  const resolved = await resolveUserOrganization(session.userId, organizationSlug);
+  return { ...resolved, userName: session.userName };
 }
 
 /**

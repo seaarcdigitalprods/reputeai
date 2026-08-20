@@ -1,6 +1,6 @@
 # ReputeAI
 
-ReputeAI is a reputation operations workspace for reviewing customer feedback, coordinating response work, and understanding reputation performance. This repository currently contains the production application foundation and approved visual system; domain workflows follow in subsequent milestones.
+ReputeAI is an AI-powered resume ranking workspace for parsing job descriptions, scoring and ranking candidates, and explaining match quality. This repository contains the production application foundation and approved visual system; recruiting domain workflows are being built out in subsequent milestones.
 
 ## Stack
 
@@ -25,9 +25,9 @@ ReputeAI is a reputation operations workspace for reviewing customer feedback, c
 
 ## End-to-end tests
 
-Authenticated Playwright coverage uses the deterministic Evergreen demo and its owner
-account. Provision the local database through the documented local-only command, then
-reset the two demo tenants before an E2E run:
+Authenticated Playwright coverage uses the deterministic Northstar Technologies demo
+and its owner account. Provision the local database through the documented local-only
+command, then reseed the demo tenant before an E2E run:
 
 ```sh
 pnpm db:setup-local
@@ -50,8 +50,8 @@ PLAYWRIGHT_WEB_SERVER_COMMAND="pnpm dev" \
 pnpm test:e2e
 ```
 
-The suite signs in as `demo.owner@evergreenhomes.test` using the seeded demo credential.
-It serializes mutating approval, publishing, sync, and automation-preview journeys; run
+The suite signs in as `demo.owner@northstartech.test` using the seeded demo credential.
+It serializes mutating journeys; run
 `pnpm db:seed` again to restore the pinned fixtures after an interrupted run. Database
 connection strings and passwords remain in ignored `.env` files and are never supplied by
 the Playwright configuration.
@@ -81,7 +81,7 @@ The liveness endpoint is `GET /api/health`; readiness validates required runtime
 | `pnpm db:provision-local`         | Local alias for the loopback provisioning command.                                      |
 | `pnpm db:verify-local`            | Local alias for the loopback verification command.                                      |
 | `pnpm db:setup-local`             | Migrate, provision local roles, verify them, and generate Prisma.                       |
-| `pnpm db:seed`                    | Seed the deterministic Evergreen Home Services demo.                                    |
+| `pnpm db:seed`                    | Seed the deterministic Northstar Technologies recruiting demo.                          |
 
 ## Environment
 
@@ -93,24 +93,29 @@ No AI, platform, email, or SMS credential is required for this foundation.
 
 ## Demo seed
 
-`pnpm db:seed` replaces the two pinned demo tenants so it is safe to run repeatedly in
-local development and CI. It seeds Evergreen Home Services (Home Services) with 1,492
-reviews split across Seattle (678), Bellevue (486), and Redmond (328), Facebook social
-comments, supporting workflow data, and a second isolated tenant for RLS checks.
+`pnpm db:seed` is safe to run repeatedly in local development and CI: every row is
+written through an upsert keyed on a deterministic SHA256-derived ID, so re-running
+converges to the pinned fixture set without deleting or mutating rows outside the
+tenant. It seeds Northstar Technologies (Technology) with one active job — Senior
+Backend Engineer (Engineering, San Francisco, CA, hybrid, full-time) — 11 weighted
+requirements across six categories (skills, experience, seniority, domain, education,
+preferred), and 22 ranked candidates with parsed profiles, experience, education,
+skills, certifications, and pre-scored match records. The top six candidates are
+gathered into a "Top picks" shortlist.
 
-Use any of the following Evergreen accounts with password `EvergreenDemo!2026`:
+Sign in as the demo owner:
 
-| Role        | Email                            |
-| ----------- | -------------------------------- |
-| Owner       | `demo.owner@evergreenhomes.test` |
-| Manager     | `maya@evergreenhomes.test`       |
-| Team member | `jordan@evergreenhomes.test`     |
-| Read-only   | `viewer@evergreenhomes.test`     |
+| Field             | Value                           |
+| ----------------- | ------------------------------- |
+| Work email        | `demo.owner@northstartech.test` |
+| Password          | `ReputeAI1!`                    |
+| Organization slug | `northstar-technologies`        |
 
-The seed uses a fixed Argon2id password hash compatible with the credentials provider.
-It refuses to run when `NODE_ENV=production` unless the exact explicit override
-`ALLOW_DEMO_SEED=true` is set. Do not enable that override in normal production
-deployments.
+The score distribution across the 22 candidates is 6 Strong Match, 7 Good Match,
+5 Potential Match, and 4 Review Required. The seed uses a fixed Argon2id password hash
+compatible with the credentials provider. It refuses to run when `NODE_ENV=production`
+unless the exact explicit override `ALLOW_DEMO_SEED=true` is set. Do not enable that
+override in normal production deployments.
 
 ## Visual system
 
@@ -118,4 +123,4 @@ The reusable shell follows the approved artifacts in `/code/.plans/designs/`: a 
 
 ## Status and boundaries
 
-The Prisma schema includes the MVP tenant-owned model, composite tenant keys, domain checks, forced PostgreSQL RLS, and transaction-scoped repositories. The current demo includes seeded dashboard, inbox, feedback-detail, connector, automation, alert, request, and supporting-page data; production connectors remain demo adapters.
+The Prisma schema includes the tenant-owned recruiting models, composite tenant keys, domain checks, forced PostgreSQL RLS, and transaction-scoped repositories. The current demo seeds one Northstar Technologies tenant with an active Senior Backend Engineer job, 11 weighted requirements, and 22 ranked candidates; the recruiting UI pages (jobs, candidates, ranking) are being built out in subsequent milestones.

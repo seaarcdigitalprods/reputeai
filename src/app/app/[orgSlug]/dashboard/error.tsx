@@ -6,7 +6,7 @@ export default function DashboardError({ reset }: { error: Error; reset: () => v
   return (
     <ErrorState
       title="Dashboard data is unavailable"
-      description="We could not load this workspace’s reputation data. Please try again."
+      description="We could not load this workspace's recruiting data. Please try again."
       onRetry={reset}
     />
   );
