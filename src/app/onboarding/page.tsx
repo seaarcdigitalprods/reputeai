@@ -1,13 +1,9 @@
 import { OnboardingFlow } from '@/components/onboarding/onboarding-flow';
 import {
   getOnboardingState,
-  launch,
-  retryImport,
-  saveBusiness,
-  saveConnectors,
-  saveInvitations,
-  saveLocations,
-  saveTone,
+  saveCompanyProfile,
+  saveJob,
+  skipJobCreation,
 } from './actions';
 
 export const metadata = { title: 'Set up your workspace' };
@@ -17,15 +13,7 @@ export default async function OnboardingPage() {
   return (
     <OnboardingFlow
       initialState={initialState}
-      actions={{
-        saveBusiness,
-        saveTone,
-        saveConnectors,
-        saveLocations,
-        saveInvitations,
-        retryImport,
-        launch,
-      }}
+      actions={{ saveCompanyProfile, saveJob, skipJobCreation }}
     />
   );
 }

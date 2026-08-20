@@ -17,6 +17,21 @@ export const envSchema = z.object({
   DATABASE_POOL_SIZE: positiveInteger(5),
   TENANT_TX_MAX_WAIT_MS: positiveInteger(5_000),
   TENANT_TX_TIMEOUT_MS: positiveInteger(10_000),
+  // AI provider. Optional so the app starts without it; AI-backed features fail
+  // gracefully at call time. `AI_API_KEY` is the generic name; `OPENAI_API_KEY`
+  // is also accepted (the conventional OpenAI variable). `AI_BASE_URL`/`AI_MODEL`
+  // allow any OpenAI-compatible endpoint and model.
+  AI_API_KEY: z.string().default(''),
+  OPENAI_API_KEY: z.string().default(''),
+  AI_BASE_URL: z.string().default('https://api.openai.com/v1'),
+  AI_MODEL: z.string().default('gpt-4o'),
+  // File storage (S3 / MinIO compatible). Optional with local-dev defaults; the
+  // storage provider is only configured lazily when first used.
+  AWS_REGION: z.string().default('us-east-1'),
+  AWS_ACCESS_KEY_ID: z.string().default(''),
+  AWS_SECRET_ACCESS_KEY: z.string().default(''),
+  AWS_S3_BUCKET: z.string().default('reputeai-resumes'),
+  S3_ENDPOINT: z.string().default(''),
 });
 const runtimeEnvSchema = envSchema.omit({ DATABASE_MIGRATION_URL: true });
 

@@ -13,19 +13,14 @@ describe('AppShell', () => {
 
     for (const label of [
       'Dashboard',
-      'Inbox',
-      'AI Insights',
-      'Locations',
-      'Alerts',
-      'Automations',
-      'Review Requests',
-      'Reports',
-      'Integrations',
-      'Team',
+      'Jobs',
+      'Candidates',
       'Settings',
     ]) {
       expect(screen.getAllByText(label).length).toBeGreaterThan(0);
     }
+    expect(screen.queryByText('Inbox')).not.toBeInTheDocument();
+    expect(screen.queryByText('Review Requests')).not.toBeInTheDocument();
     expect(screen.getByText('Foundation content')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Dashboard' })[0]).toHaveAttribute(
       'href',

@@ -1,34 +1,36 @@
-import { AppShell } from '@/components/layout/app-shell';
-import { membershipRoleLabel, organizationOptions } from '@/lib/auth/session';
+import {
+  membershipRoleLabel,
+  organizationOptions,
+} from '@/lib/auth/session';
+import { hasPermission } from '@/server/permissions/permissions';
 
-import { DashboardOverview } from './dashboard-overview';
-import { loadDashboardPageData } from '../page-loaders';
+import { DashboardOverview } from '@/components/recruiting/dashboard-overview';
+import { SupportingShell } from '@/app/app/[orgSlug]/page-helpers';
+import { loadDashboardData } from '@/app/app/[orgSlug]/recruiting-loaders';
 
-export const metadata = { title: 'Reputation overview' };
+export const metadata = { title: 'Dashboard' };
 
 export default async function DashboardPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [route, query] = await Promise.all([params, searchParams]);
-  const { session, filters, data } = await loadDashboardPageData(route.orgSlug, query);
+  const { orgSlug } = await params;
+  const { session, data } = await loadDashboardData(orgSlug);
+
   return (
-    <AppShell
-      activeItem="Dashboard"
-      title="Reputation overview"
+    <SupportingShell
       orgSlug={session.organizationSlug}
+      activeItem="Dashboard"
       organizations={organizationOptions(session.organizations)}
-      role={membershipRoleLabel(session.role)}
+      roleLabel={membershipRoleLabel(session.role)}
+      userName={session.userName}
     >
       <DashboardOverview
         data={data}
-        filters={filters}
-        organizationName={data.organization.name}
-        organizationSlug={session.organizationSlug}
+        orgSlug={session.organizationSlug}
+        canWrite={hasPermission(session.role, 'jobs:write')}
       />
-    </AppShell>
+    </SupportingShell>
   );
 }

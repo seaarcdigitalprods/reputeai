@@ -1,0 +1,19 @@
+Jane Developer
+jane.developer@example.com
+(555) 123-4567
+San Francisco, CA
+
+SUMMARY
+Senior software engineer with 8 years of experience building web applications.
+
+SKILLS
+React, Node.js, PostgreSQL, AWS, Docker, TypeScript, GraphQL
+
+EXPERIENCE
+Senior Software Engineer - Acme Corp (2020 - Present)
+Led migration of monolith to microservices using Docker and Kubernetes.
+Software Engineer - Beta Inc (2017 - 2020)
+Built REST APIs in Node.js and Python.
+
+EDUCATION
+B.S. Computer Science - State University (2013 - 2017)

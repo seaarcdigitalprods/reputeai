@@ -1,8 +1,3 @@
-export {
-  evaluateAndPersistFeedback,
-  getDashboardData,
-  getFeedbackDetail,
-  getInboxPage,
-  getSupportingPageSummaries,
-} from './tenant-queries';
-export type { DashboardData } from './tenant-queries';
+// The reputation-management query barrel was removed during the recruiting
+// pivot. Recruiting domain services will be added here in a later phase.
+export {};

@@ -13,7 +13,7 @@ type TenantTeamDirectoryMember = Readonly<{
   membershipId: string;
   organizationId: string;
   userId: string;
-  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER';
+  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER' | 'RECRUITER';
   status: 'ACTIVE' | 'INVITED' | 'SUSPENDED' | 'REMOVED';
   createdAt: Date;
   name: string | null;
@@ -24,13 +24,13 @@ type TenantRepository = Readonly<{
   userId: string;
   organizationId: string;
   membershipId: string;
-  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER';
+  role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER' | 'RECRUITER';
   db: Prisma.TransactionClient;
   teamDirectory: Readonly<{
     list: () => Promise<TenantTeamDirectoryMember[]>;
     changeRole: (
       membershipId: string,
-      role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER',
+      role: 'OWNER' | 'ADMIN' | 'MANAGER' | 'RESPONDER' | 'VIEWER' | 'RECRUITER',
     ) => Promise<TenantTeamDirectoryMember>;
   }>;
 }>;

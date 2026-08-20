@@ -1,67 +1,42 @@
-export type OnboardingLocation = Readonly<{
-  id?: string;
-  name: string;
-  addressLine1: string;
-  addressLine2?: string;
-  city: string;
-  region: string;
-  postalCode: string;
-  publicPhone?: string;
-  timezone: string;
-}>;
-
-export type OnboardingInvite = Readonly<{
-  email: string;
-  role: 'Admin' | 'Manager' | 'Team Member' | 'Read Only';
-}>;
-
-export type ConnectorSummary = Readonly<{
-  name: 'Google Business Profile' | 'Facebook' | 'Yelp';
-  state: 'CONNECTED' | 'SYNCING' | 'ERROR' | 'DISCONNECTED';
-  importedCount: number;
-  skippedCount: number;
-  mapping: string;
-  canRetry: boolean;
-}>;
-
+/**
+ * Recruiting onboarding state.
+ *
+ * The flow is a three-step wizard: company profile → first job → launch. Each
+ * server action persists its slice and returns the refreshed {@link OnboardingState}
+ * so the client component stays a thin view over server-truth.
+ *
+ * `organizationSlug` and `jobId` are carried alongside the recruiting fields so
+ * the final "Launch" step can link into the app (dashboard / job detail) without
+ * a second round-trip.
+ */
 export type OnboardingState = Readonly<{
-  currentStep: number;
-  completedSteps: number[];
-  profile: {
-    businessName: string;
-    organizationName: string;
-    slugPreview: string;
-    industry: string;
-    website: string;
-    timezone: string;
-  };
-  tone: {
-    brandVoice: string;
-    responseGuidelines: string;
-    wordsToUse: string[];
-    wordsToAvoid: string[];
-    defaultSignOff: string;
-    requireResponseApproval: boolean;
-  };
-  connectors: ConnectorSummary[];
-  locations: OnboardingLocation[];
-  invites: OnboardingInvite[];
-  defaultAlertNotifications: boolean;
-  importSummary: {
-    importedCount: number;
-    mappedSources: number;
-    retryAvailable: boolean;
-  };
-  completedAt: string | null;
+  step: number; // 1, 2, or 3
+  companyName: string;
+  website: string;
+  industry: string;
+  jobTitle: string;
+  jobDepartment: string;
+  jobLocation: string;
+  jobWorkLocation: 'REMOTE' | 'HYBRID' | 'ONSITE';
+  jobEmploymentType:
+    | 'FULL_TIME'
+    | 'PART_TIME'
+    | 'CONTRACT'
+    | 'INTERNSHIP'
+    | 'TEMPORARY';
+  jobDescription: string;
+  skipJobCreation: boolean;
+  /** Resolved tenant slug for the post-onboarding redirect targets. */
+  organizationSlug: string;
+  /** The job created in step 2, or `null` when skipped / not yet created. */
+  jobId: string | null;
 }>;
 
 export type OnboardingActions = Readonly<{
-  saveBusiness(input: unknown): Promise<OnboardingState>;
-  saveTone(input: unknown): Promise<OnboardingState>;
-  saveConnectors(input: unknown): Promise<OnboardingState>;
-  saveLocations(input: unknown): Promise<OnboardingState>;
-  saveInvitations(input: unknown): Promise<OnboardingState>;
-  retryImport(input: unknown): Promise<OnboardingState>;
-  /** The server validates completion, records it, and redirects to the dashboard. */
-  launch(input?: unknown): Promise<void>;
+  /** Step 1: save organization name, website, and industry; advance to step 2. */
+  saveCompanyProfile(input: unknown): Promise<OnboardingState>;
+  /** Step 2: create the first job and advance to step 3. */
+  saveJob(input: unknown): Promise<OnboardingState>;
+  /** Step 2: skip job creation and advance to step 3. */
+  skipJobCreation(input?: unknown): Promise<OnboardingState>;
 }>;

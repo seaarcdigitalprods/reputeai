@@ -27,3 +27,62 @@ describe('validateEnv', () => {
     );
   });
 });
+
+describe('optional AI configuration', () => {
+  it('applies sensible defaults when AI vars are absent', () => {
+    expect(validateEnv(validEnvironment)).toMatchObject({
+      AI_API_KEY: '',
+      OPENAI_API_KEY: '',
+      AI_BASE_URL: 'https://api.openai.com/v1',
+      AI_MODEL: 'gpt-4o',
+    });
+  });
+
+  it('accepts provided AI values', () => {
+    expect(
+      validateEnv({
+        ...validEnvironment,
+        AI_API_KEY: 'sk-test',
+        OPENAI_API_KEY: 'sk-openai',
+        AI_BASE_URL: 'https://api.example.com/v1',
+        AI_MODEL: 'gpt-4o-mini',
+      }),
+    ).toMatchObject({
+      AI_API_KEY: 'sk-test',
+      OPENAI_API_KEY: 'sk-openai',
+      AI_BASE_URL: 'https://api.example.com/v1',
+      AI_MODEL: 'gpt-4o-mini',
+    });
+  });
+});
+
+describe('optional storage configuration', () => {
+  it('applies sensible defaults when storage vars are absent', () => {
+    expect(validateEnv(validEnvironment)).toMatchObject({
+      AWS_REGION: 'us-east-1',
+      AWS_ACCESS_KEY_ID: '',
+      AWS_SECRET_ACCESS_KEY: '',
+      AWS_S3_BUCKET: 'reputeai-resumes',
+      S3_ENDPOINT: '',
+    });
+  });
+
+  it('accepts provided storage values', () => {
+    expect(
+      validateEnv({
+        ...validEnvironment,
+        AWS_REGION: 'eu-west-1',
+        AWS_ACCESS_KEY_ID: 'minioadmin',
+        AWS_SECRET_ACCESS_KEY: 'minioadmin',
+        AWS_S3_BUCKET: 'my-bucket',
+        S3_ENDPOINT: 'http://localhost:9000',
+      }),
+    ).toMatchObject({
+      AWS_REGION: 'eu-west-1',
+      AWS_ACCESS_KEY_ID: 'minioadmin',
+      AWS_SECRET_ACCESS_KEY: 'minioadmin',
+      AWS_S3_BUCKET: 'my-bucket',
+      S3_ENDPOINT: 'http://localhost:9000',
+    });
+  });
+});

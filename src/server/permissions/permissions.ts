@@ -24,6 +24,13 @@ export const permissions = [
   'requests:write',
   'reports:read',
   'reports:export',
+  'jobs:read',
+  'jobs:write',
+  'candidates:read',
+  'candidates:write',
+  'candidates:score',
+  'shortlists:read',
+  'shortlists:write',
   'settings:read',
   'settings:write',
   'organization:ownership',
@@ -79,6 +86,17 @@ export const rolePermissions: Readonly<Record<MembershipRole, ReadonlySet<Permis
       'reports:read',
     ]),
     VIEWER: new Set(readPermissions),
+    RECRUITER: new Set([
+      'workspace:read',
+      'jobs:read',
+      'jobs:write',
+      'candidates:read',
+      'candidates:write',
+      'candidates:score',
+      'shortlists:read',
+      'shortlists:write',
+      'settings:read',
+    ]),
   };
 
 export function hasPermission(role: MembershipRole, permission: Permission): boolean {
